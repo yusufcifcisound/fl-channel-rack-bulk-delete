@@ -17,7 +17,7 @@ Quality-of-life shortcuts for FL Studio's Channel Rack on Windows — with **zer
 ## Features
 
 - **Zero External Dependencies:** Pure PowerShell + Win32 low-level keyboard hook (works out of the box on Windows 10/11).
-- **FL Studio Only:** Only active when an FL Studio (`FL64` / `FL`) window is focused.
+- **Channel Rack Focused Only:** Only active when FL Studio's Channel Rack is focused — Piano Roll, Playlist, Mixer, and text/rename inputs are unaffected.
 - **Safe Auto-Confirm:** Automatically presses `Enter` **only** if FL Studio opens a confirmation dialog.
 - **System Tray Icon:** Pause/Resume, edit `config.json`, reload config, or exit in one click.
 
@@ -33,7 +33,7 @@ Quality-of-life shortcuts for FL Studio's Channel Rack on Windows — with **zer
    - Drag over the green channel selectors (or double-click one to select all).
    - Press **`Delete`** to bulk-delete them, **`Ctrl + D`** to bulk-clone them, or **`Ctrl + C` → `Ctrl + V`** to clone.
 
-> **Tip:** If you want to use `Delete` or `Ctrl + D` normally in the Piano Roll / Playlist, change them in `config.json` (e.g., `"delete_hotkey": "Shift+Delete"`, `"clone_hotkey": "Ctrl+Shift+D"`), or click **Pause** in the System Tray.
+> **Tip:** All shortcuts automatically stay out of your way when you switch to the Piano Roll, Playlist, Mixer, or when renaming channels. You can still customize hotkeys in `config.json` or click **Pause** in the System Tray anytime.
 
 ### Optional: Run Automatically with Windows
 ```powershell

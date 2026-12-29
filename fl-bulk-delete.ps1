@@ -110,10 +110,32 @@ public static class FlHookHelper {
     public static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
+    private static extern IntPtr GetParent(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GUITHREADINFO {
+        public int cbSize;
+        public int flags;
+        public IntPtr hwndActive;
+        public IntPtr hwndFocus;
+        public IntPtr hwndCapture;
+        public IntPtr hwndMenuOwner;
+        public IntPtr hwndMoveSize;
+        public IntPtr hwndCaret;
+        public RECT rcCaret;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetGUIThreadInfo(uint idThread, ref GUITHREADINFO lpgui);
 
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int vKey);
@@ -200,6 +222,48 @@ public static class FlHookHelper {
             || string.Equals(procName, "FL", StringComparison.OrdinalIgnoreCase);
     }
 
+    private static bool IsChannelRackFocused() {
+        IntPtr hwnd = GetForegroundWindow();
+        if (hwnd == IntPtr.Zero) return false;
+        uint pid = 0;
+        uint tid = GetWindowThreadProcessId(hwnd, out pid);
+        if (pid == 0) return false;
+        try {
+            string name = Process.GetProcessById((int)pid).ProcessName;
+            if (!IsFlStudioProcess(name)) return false;
+        } catch {
+            return false;
+        }
+
+        var gui = new GUITHREADINFO();
+        gui.cbSize = Marshal.SizeOf(typeof(GUITHREADINFO));
+        if (!GetGUIThreadInfo(tid, ref gui)) return false;
+
+        // Do not intercept while typing in a rename/search/text input box
+        if (gui.hwndCaret != IntPtr.Zero) return false;
+
+        IntPtr cur = gui.hwndFocus != IntPtr.Zero ? gui.hwndFocus : gui.hwndActive;
+        if (cur == IntPtr.Zero) cur = hwnd;
+
+        var cls = new StringBuilder(128);
+        GetClassName(cur, cls, 128);
+        string focusClass = cls.ToString();
+        if (focusClass.IndexOf("Edit", StringComparison.OrdinalIgnoreCase) >= 0) {
+            return false;
+        }
+
+        // Walk up the parent chain; only activate inside FL Studio's Channel Rack (TStepSeqForm)
+        for (int i = 0; i < 16 && cur != IntPtr.Zero; i++) {
+            cls.Clear();
+            GetClassName(cur, cls, 128);
+            if (string.Equals(cls.ToString(), "TStepSeqForm", StringComparison.OrdinalIgnoreCase)) {
+                return true;
+            }
+            cur = GetParent(cur);
+        }
+        return false;
+    }
+
     private static bool MatchKey(int vk, bool ctrl, bool shift, bool alt, int targetVk, bool tCtrl, bool tShift, bool tAlt) {
         return targetVk != 0 && vk == targetVk && ctrl == tCtrl && shift == tShift && alt == tAlt;
     }
@@ -213,10 +277,7 @@ public static class FlHookHelper {
                 bool shift = IsKeyDown(VK_SHIFT);
                 bool alt   = IsKeyDown(VK_MENU);
 
-                string cls;
-                IntPtr hwnd;
-                string proc = GetForegroundProcessName(out cls, out hwnd);
-                if (IsFlStudioProcess(proc)) {
+                if (IsChannelRackFocused()) {
                     if (MatchKey(vkCode, ctrl, shift, alt, _delVk, _delCtrl, _delShift, _delAlt)) {
                         PendingAction = 1;
                         return (IntPtr)1;
